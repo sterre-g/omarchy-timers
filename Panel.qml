@@ -57,9 +57,14 @@ Panel {
     root.attachService()
   }
 
+  // The bar builds a widget first and hands it its settings a moment later.
+  // Pushing the empty placeholder in between would rebuild every rule from the
+  // defaults and autostart the ones this entry turns off.
+  property bool settingsArrived: false
+
   function attachService() {
     if (!root.service) return
-    root.service.applySettings(root.settings)
+    if (root.settingsArrived) root.service.applySettings(root.settings)
     root.service.registerWidget(root)
   }
 
@@ -104,7 +109,10 @@ Panel {
   }
 
   onBarChanged: root.resolveService()
-  onSettingsChanged: root.attachService()
+  onSettingsChanged: {
+    root.settingsArrived = true
+    root.attachService()
+  }
   Component.onCompleted: root.resolveService()
   Component.onDestruction: if (root.service) root.service.unregisterWidget(root)
 

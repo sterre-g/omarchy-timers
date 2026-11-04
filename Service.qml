@@ -18,6 +18,9 @@ Item {
 
   property var settings: ({})
   property string settingsKey: ""
+  // Nothing autostarts on the defaults alone: a rule this entry turns off would
+  // be running by the time its settings arrived, and stay running.
+  property bool settingsReady: false
   property var rules: Model.buildRules(root.settings, root.removedRules)
   readonly property var restorableRules: Model.removedRules(root.settings, root.removedRules)
   property var runtimes: ({})
@@ -44,6 +47,7 @@ Item {
     var key = JSON.stringify(next || {})
     if (key === root.settingsKey) return
     root.settingsKey = key
+    root.settingsReady = true
     root.settings = next || {}
   }
 
@@ -219,7 +223,7 @@ Item {
       var rule = root.rules[i]
       var prev = root.runtimes[rule.id]
       if (prev && prev.phase !== "idle") next[rule.id] = prev
-      else next[rule.id] = rule.autostart ? Model.start(rule, now) : Model.idleRuntime()
+      else next[rule.id] = rule.autostart && root.settingsReady ? Model.start(rule, now) : Model.idleRuntime()
     }
     root.runtimes = next
     root.nowMs = now
