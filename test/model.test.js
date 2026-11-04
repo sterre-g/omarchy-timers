@@ -427,5 +427,15 @@ run("a stored rule runtime is restored only while it still points at the future"
   assert.equal(paused.remainingSec, 12)
 })
 
+run("a custom that does not parse takes no runtime from the one after it", () => {
+  const raw = JSON.stringify({
+    customs: [{ kind: "nope", label: "Broken" }, { kind: "at", label: "Stretch", atMinutes: 870 }],
+    customRuntimes: { "0": { lastDay: "broken-day" }, "1": { lastDay: "2026-08-15" } }
+  })
+  const back = M.parseState(raw)
+  assert.deepEqual(back.customs.map(c => c.label), ["Stretch"])
+  assert.deepEqual(back.customRuntimes, { "0": { lastDay: "2026-08-15" } })
+})
+
 
 process.stdout.write("\nall Model.js tests passed\n")

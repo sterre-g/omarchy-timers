@@ -397,13 +397,18 @@ function parseState(raw) {
   }
   if (!data || typeof data !== "object") return serializeState([], {}, {}, [])
 
+  // A runtime belongs to its custom by position, so dropping an entry that does
+  // not parse has to carry the runtimes after it down with the customs.
+  var storedRuntimes = data.customRuntimes && typeof data.customRuntimes === "object" ? data.customRuntimes : {}
   var customs = []
+  var customRuntimes = {}
   var list = Array.isArray(data.customs) ? data.customs : []
   for (var i = 0; i < list.length; i++) {
     var entry = list[i]
     if (!entry || typeof entry !== "object") continue
     if (entry.kind !== "at" && entry.kind !== "every") continue
     if (!entry.label) continue
+    if (storedRuntimes[i] && typeof storedRuntimes[i] === "object") customRuntimes[customs.length] = storedRuntimes[i]
     customs.push({
       kind: entry.kind,
       label: String(entry.label),
@@ -414,8 +419,7 @@ function parseState(raw) {
     })
   }
 
-  return serializeState(customs,
-    data.customRuntimes && typeof data.customRuntimes === "object" ? data.customRuntimes : {},
+  return serializeState(customs, customRuntimes,
     data.ruleRuntimes && typeof data.ruleRuntimes === "object" ? data.ruleRuntimes : {},
     data.removedRules)
 }
