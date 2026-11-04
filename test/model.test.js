@@ -437,5 +437,50 @@ run("a custom that does not parse takes no runtime from the one after it", () =>
   assert.deepEqual(back.customRuntimes, { "0": { lastDay: "2026-08-15" } })
 })
 
+run("the clock only needs to run while something counts down", () => {
+  const rules = M.buildRules({})
+  const off = {}
+  rules.forEach(r => { off[r.id] = M.idleRuntime() })
+  assert.equal(M.needsTick(rules, off, []), false)
+
+  const paused = Object.assign({}, off, { water: M.pause(M.start(ruleById("water"), T0), T0 + 1000) })
+  assert.equal(M.needsTick(rules, paused, []), false)
+
+  assert.equal(M.needsTick(rules, Object.assign({}, off, { water: M.start(ruleById("water"), T0) }), []), true)
+  assert.equal(M.needsTick(rules, off, [M.parseCustom("Stretch at 14:30").entry]), true)
+  assert.equal(M.needsTick(rules, off, [Object.assign(M.parseCustom("Stretch at 14:30").entry, { enabled: false })]), false)
+})
+
+run("going idle stops work phases from when input stopped, and only those come back", () => {
+  const rules = M.buildRules({})
+  const runtimes = {
+    pomodoro: M.start(ruleById("pomodoro"), T0),
+    water: M.pause(M.start(ruleById("water"), T0), T0 + 60000),
+    "look-away": M.skip(ruleById("look-away"), M.start(ruleById("look-away"), T0), T0),
+    "stand-up": M.idleRuntime()
+  }
+  const idleSince = T0 + 10 * 60000
+  const out = M.pauseForIdle(rules, runtimes, idleSince + 5 * 60000, idleSince)
+
+  assert.deepEqual(out.paused, ["pomodoro"])
+  assert.equal(out.runtimes.pomodoro.running, false)
+  assert.equal(out.runtimes.pomodoro.remainingSec, 15 * 60)
+  assert.equal(out.runtimes["look-away"], runtimes["look-away"])
+  assert.equal(out.runtimes.water, runtimes.water)
+
+  const back = M.resumeFromIdle(out.runtimes, out.paused, idleSince + 20 * 60000)
+  assert.equal(back.pomodoro.running, true)
+  assert.equal(M.remainingSec(back.pomodoro, idleSince + 20 * 60000), 15 * 60)
+  assert.equal(back.water.running, false)
+})
+
+run("a phase that began after input stopped is paused at its own start", () => {
+  const rules = M.buildRules({})
+  const idleSince = T0
+  const started = M.start(ruleById("pomodoro"), T0 + 60000)
+  const out = M.pauseForIdle(rules, { pomodoro: started }, T0 + 120000, idleSince)
+  assert.equal(out.runtimes.pomodoro.remainingSec, 25 * 60)
+})
+
 
 process.stdout.write("\nall Model.js tests passed\n")

@@ -27,6 +27,8 @@ timers, which is what the panel's bottom half is for.
 
 ## Install
 
+Listed on the [Omarchy plugin marketplace](https://plugins.omarchy.org/plugin.html?id=sterre.timers).
+
 ```sh
 omarchy plugin add https://github.com/sterre-g/omarchy-timers.git --enable
 ```
@@ -49,8 +51,14 @@ while a break is running, and its tooltip lists every rule you kept.
 - Left click opens the panel, right click pauses or resumes the due rule.
 - In the panel: `space` start or pause, `s` skip the current phase, `r` restart
   the rule, `o` turn it off, `x` remove it from the list, `Esc` close.
-- The break screen takes over the display and dismisses on any key or click,
-  or when the break runs out.
+- The break screen covers every monitor and dismisses on any key or click, or
+  when the break runs out.
+- Step away and the timers notice. After five minutes without input (the
+  `idlePauseMinutes` setting, `0` turns it off) every running focus or work
+  phase pauses, counted from your last keypress rather than from when the idle
+  timeout noticed, and picks up again when you come back. A break that is
+  already running carries on: being away is what it is for. A rule you paused
+  yourself stays paused.
 
 ### Focus length
 
@@ -122,7 +130,8 @@ Sounds are off. Every transition raises a desktop notification either way; set
 returns the next runtime plus an event, and never touches the clock or the
 shell itself. That is what [test/model.test.js](test/model.test.js) exercises.
 
-[Service.qml](Service.qml) is a singleton. It owns the one second `Timer`, feeds
+[Service.qml](Service.qml) is a singleton. It owns the one second `Timer`, which
+only runs while a rule is counting down or a custom timer is armed, feeds
 `Model.tick`, and turns events into a notification through
 `omarchy-notification-send`, an optional `pw-play` chime, and a summon of
 [Overlay.qml](Overlay.qml) for rules with the break screen turned on. It exists
@@ -142,15 +151,16 @@ Two things worth knowing:
   future. Anything older belonged to a session that has already ended, so the
   rule starts fresh rather than firing immediately.
 
-There is no idle detection yet, so a rule that comes due while you are away from
-the keyboard still fires.
+Away from the keyboard is Wayland's idle notification, the same signal the
+shell's own screensaver and lock use, and it honours idle inhibitors: a video
+that keeps the screen awake keeps the timers counting. A locked screen with
+nobody at it goes idle like any other, so it pauses too.
 
 ## Development
 
 ```sh
-./run-tests                                  # node, no framework
+./run-tests                                  # node, omarchy plugin validate, Qt 6 qmllint
 ./dev-sync                                   # copy into ~/.config/omarchy/plugins/
-omarchy plugin validate ~/.config/omarchy/plugins/sterre.timers
 omarchy-shell shell rescanPlugins
 omarchy-shell sterre.timers probe            # widget count the service can see
 ```

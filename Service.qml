@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import "Model.js" as Model
 
 Item {
@@ -25,6 +26,9 @@ Item {
   readonly property var restorableRules: Model.removedRules(root.settings, root.removedRules)
   property var runtimes: ({})
   property double nowMs: Date.now()
+
+  readonly property int idlePauseMinutes: Model.clampInt(root.settings.idlePauseMinutes, 5, 0, 120)
+  property var idlePaused: []
 
   readonly property var due: Model.nextDue(root.rules, root.runtimes, root.nowMs)
   readonly property string barText: root.due ? Model.compactLabel(root.due.runtime, root.nowMs) : ""
@@ -279,6 +283,22 @@ Item {
     }
   }
 
+  function enterIdle() {
+    var now = Date.now()
+    var out = Model.pauseForIdle(root.rules, root.runtimes, now, now - root.idlePauseMinutes * 60000)
+    if (out.paused.length === 0) return
+    root.idlePaused = out.paused
+    root.runtimes = out.runtimes
+    root.persist()
+  }
+
+  function leaveIdle() {
+    if (root.idlePaused.length === 0) return
+    root.runtimes = Model.resumeFromIdle(root.runtimes, root.idlePaused, Date.now())
+    root.idlePaused = []
+    root.persist()
+  }
+
   function pluginId() {
     return (root.manifest && root.manifest.id) || "sterre.timers"
   }
@@ -345,11 +365,21 @@ Item {
 
   Timer {
     interval: 1000
-    running: true
+    running: Model.needsTick(root.rules, root.runtimes, root.customs)
     repeat: true
     triggeredOnStart: true
     onTriggered: root.tickAll()
   }
+
+  IdleMonitor {
+    id: idleMonitor
+    enabled: root.idlePauseMinutes > 0
+    timeout: Math.max(1, root.idlePauseMinutes) * 60
+    respectInhibitors: true
+    onIsIdleChanged: idleMonitor.isIdle ? root.enterIdle() : root.leaveIdle()
+  }
+
+  onIdlePauseMinutesChanged: if (root.idlePauseMinutes === 0) root.leaveIdle()
 
   IpcHandler {
     target: "sterre.timers"

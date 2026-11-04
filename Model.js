@@ -448,6 +448,48 @@ function restoreRuleRuntime(rule, stored, nowMs) {
   }
 }
 
+// The service's one second clock only has work while a rule is counting down or
+// a custom timer is armed. Paused and stopped rules hold a fixed remainder.
+function needsTick(rules, runtimes, customs) {
+  for (var i = 0; i < (rules || []).length; i++) {
+    var rt = runtimes ? runtimes[rules[i].id] : null
+    if (rt && rt.running) return true
+  }
+  for (var c = 0; c < (customs || []).length; c++) {
+    if (customs[c] && customs[c].enabled !== false) return true
+  }
+  return false
+}
+
+// Going idle stops every running work phase at the moment input stopped, not
+// when the idle timeout noticed, so time away is never counted as focus. A
+// break that is running is left to finish: being away is what a break is for.
+function pauseForIdle(rules, runtimes, nowMs, idleSinceMs) {
+  var next = {}
+  var paused = []
+  for (var key in runtimes) next[key] = runtimes[key]
+  for (var i = 0; i < (rules || []).length; i++) {
+    var id = rules[i].id
+    var rt = next[id]
+    if (!rt || !rt.running || rt.phase !== "work") continue
+    var phaseStart = rt.endsAt - rt.remainingSec * 1000
+    next[id] = pause(rt, Math.min(nowMs, Math.max(idleSinceMs, phaseStart)))
+    paused.push(id)
+  }
+  return { runtimes: next, paused: paused }
+}
+
+// Only what going idle paused comes back; a rule paused by hand stays paused.
+function resumeFromIdle(runtimes, pausedIds, nowMs) {
+  var next = {}
+  for (var key in runtimes) next[key] = runtimes[key]
+  for (var i = 0; i < (pausedIds || []).length; i++) {
+    var rt = next[pausedIds[i]]
+    if (rt && !rt.running && rt.phase !== "idle") next[pausedIds[i]] = resume(rt, nowMs)
+  }
+  return next
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     MINUTE: MINUTE,
@@ -483,6 +525,9 @@ if (typeof module !== "undefined" && module.exports) {
     nextDueText: nextDueText,
     serializeState: serializeState,
     parseState: parseState,
-    restoreRuleRuntime: restoreRuleRuntime
+    restoreRuleRuntime: restoreRuleRuntime,
+    needsTick: needsTick,
+    pauseForIdle: pauseForIdle,
+    resumeFromIdle: resumeFromIdle
   }
 }

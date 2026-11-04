@@ -5,7 +5,7 @@
   "version": "0.3.0",
   "author": "sterre-g",
   "license": "MIT",
-  "description": "Pomodoro, water, 20-20-20 eye rest and stand-up as removable defaults over one timer engine, plus your own one-line reminders.",
+  "description": "Pomodoro, water, 20-20-20 eye rest and stand-up as removable defaults over one timer engine, plus your own one-line reminders. Pauses while you are away.",
   "kinds": [
     "service",
     "bar-widget",
@@ -42,7 +42,8 @@
       "standUpEnabled": true,
       "standUpEveryMinutes": 50,
       "standUpMinutes": 5,
-      "standUpBreakScreen": false
+      "standUpBreakScreen": false,
+      "idlePauseMinutes": 5
     },
     "schema": [
       {
@@ -50,6 +51,15 @@
         "type": "boolean",
         "label": "Play a sound on every phase change",
         "defaultValue": false
+      },
+      {
+        "key": "idlePauseMinutes",
+        "type": "integer",
+        "label": "Pause after this many idle minutes (0 never pauses)",
+        "min": 0,
+        "max": 120,
+        "step": 1,
+        "defaultValue": 5
       },
       {
         "key": "pomodoroWorkMinutes",
