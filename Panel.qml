@@ -1,8 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Hyprland
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -21,8 +24,8 @@ Panel {
 
   // One singleton service owns the clock for every monitor. Two bars means two
   // copies of this widget, and a timer that ran here would fire twice.
-  // Resolved by assignment rather than a binding: ensureService() writes the
-  // same shell state the lookup reads, which a binding turns into a loop.
+  // serviceFor() is a plain function, so a binding would never see the service
+  // arrive; the Timer below polls until it has.
   property var service: null
   readonly property var rules: root.service ? root.service.rules : []
   readonly property var restorable: root.service ? root.service.restorableRules : []
@@ -40,7 +43,7 @@ Panel {
     ? Hyprland.focusedMonitor.name === root.screenName
     : false
 
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color dim: Qt.darker(foreground, 1.55)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
@@ -51,7 +54,6 @@ Panel {
     if (root.service || !root.bar || !root.bar.shell) return
     var shell = root.bar.shell
     var found = typeof shell.serviceFor === "function" ? shell.serviceFor(root.moduleName) : null
-    if (!found && typeof shell.ensureService === "function") found = shell.ensureService(root.moduleName)
     if (!found) return
     root.service = found
     root.attachService()
@@ -116,8 +118,6 @@ Panel {
   Component.onCompleted: root.resolveService()
   Component.onDestruction: if (root.service) root.service.unregisterWidget(root)
 
-  // The service is created lazily by the shell, so a widget built first has to
-  // look again rather than give up.
   Timer {
     interval: 250
     repeat: true
@@ -244,12 +244,13 @@ Panel {
 
               Text {
                 id: glyphText
+                textFormat: Text.PlainText
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.modelData.glyph
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.iconLarge
-                color: row.breaking ? Color.accent : (row.active ? root.foreground : root.dim)
+                color: row.breaking ? Commons.Color.accent : (row.active ? root.foreground : root.dim)
               }
 
               Row {
@@ -293,6 +294,7 @@ Panel {
 
               Text {
                 id: timeText
+                textFormat: Text.PlainText
                 anchors.right: actions.left
                 anchors.rightMargin: Style.spacing.sm
                 anchors.verticalCenter: parent.verticalCenter
@@ -312,6 +314,7 @@ Panel {
                 spacing: Style.spacing.xxs
 
                 Text {
+                  textFormat: Text.PlainText
                   width: parent.width
                   text: row.modelData.label
                   font.family: root.fontFamily
@@ -321,6 +324,7 @@ Panel {
                 }
 
                 Text {
+                  textFormat: Text.PlainText
                   width: parent.width
                   text: Model.phaseText(row.modelData, row.runtime)
                   font.family: root.fontFamily
@@ -334,6 +338,7 @@ Panel {
         }
 
         Text {
+          textFormat: Text.PlainText
           width: parent.width
           visible: root.rules.length === 0
           text: "No timers. Add one of the defaults back below, or write your own further down."
@@ -430,6 +435,7 @@ Panel {
               spacing: Style.spacing.xxs
 
               Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 text: customRow.modelData.label
                 font.family: root.fontFamily
@@ -439,6 +445,7 @@ Panel {
               }
 
               Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 text: Model.describeCustom(customRow.modelData) + ", "
                   + Model.nextDueText(customRow.modelData, root.customRuntimes[customRow.index], Model.clockFrom(new Date()))
@@ -475,6 +482,7 @@ Panel {
         }
 
         Text {
+          textFormat: Text.PlainText
           width: parent.width
           visible: root.customs.length === 0
           text: "None yet. Add one below, and it will still be here after a restart."
@@ -515,11 +523,12 @@ Panel {
         }
 
         Text {
+          textFormat: Text.PlainText
           width: parent.width
           text: root.customError !== "" ? root.customError : "Stretch at 14:30, Standup at 09:45 weekdays, Water every 45"
           font.family: root.fontFamily
           font.pixelSize: Style.font.caption
-          color: root.customError !== "" ? Color.urgent : root.dim
+          color: root.customError !== "" ? Commons.Color.urgent : root.dim
           wrapMode: Text.WordWrap
         }
 
@@ -529,6 +538,7 @@ Panel {
         }
 
         Text {
+          textFormat: Text.PlainText
           width: parent.width
           text: "space start or pause, s skip, r restart, o off, x remove"
           font.family: root.fontFamily
