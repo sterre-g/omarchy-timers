@@ -271,12 +271,11 @@ Item {
         : "/usr/share/sounds/freedesktop/stereo/complete.oga"])
     }
 
-    if (event.breakScreen) {
-      Quickshell.execDetached([base + "/bin/omarchy-shell", "shell", "summon", root.pluginId(),
-                               JSON.stringify({ ruleId: event.ruleId,
-                                                label: event.label,
-                                                glyph: event.glyph,
-                                                seconds: event.seconds })])
+    if (event.breakScreen && root.shell && typeof root.shell.summon === "function") {
+      root.shell.summon(root.pluginId(), JSON.stringify({ ruleId: event.ruleId,
+                                                          label: event.label,
+                                                          glyph: event.glyph,
+                                                          seconds: event.seconds }))
     }
   }
 
