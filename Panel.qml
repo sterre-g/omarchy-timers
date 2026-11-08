@@ -130,7 +130,10 @@ Panel {
     Qt.callLater(function () { keyCatcher.forceActiveFocus() })
   }
 
-  BarIconButton {
+  // Not a BarIconButton: since Omarchy 4.5.0 that scales its text to fill an
+  // icon box, so a one digit countdown drew large and a three digit one tiny.
+  // WidgetButton draws digits as a label and still sizes the icon glyph.
+  WidgetButton {
     id: button
     anchors.fill: parent
     bar: root.bar
