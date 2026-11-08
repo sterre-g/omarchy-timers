@@ -175,13 +175,16 @@ Panel {
       }
       onCloseRequested: root.close()
       onTabRequested: function (direction) { root.switchPanel(direction) }
+      onDeleteRequested: {
+        var rule = root.ruleAt(root.cursorIndex)
+        if (root.cursorActive && rule && root.service) root.service.removeRule(rule.id)
+      }
       onTextKey: function (t) {
         var rule = root.ruleAt(root.cursorIndex)
         if (!rule || !root.service) return
         if (t === "s" || t === "S") root.service.skipRule(rule.id)
         else if (t === "r" || t === "R") root.service.resetRule(rule.id)
         else if (t === "o" || t === "O") root.service.stopRule(rule.id)
-        else if (t === "x" || t === "X") root.service.removeRule(rule.id)
       }
 
       Flickable {
