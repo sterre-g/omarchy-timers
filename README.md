@@ -44,6 +44,16 @@ Place it in the bar:
 omarchy plugin enable sterre.timers --section right
 ```
 
+## Remove
+
+```sh
+omarchy plugin remove sterre.timers
+rm -f ~/.local/state/omarchy/sterre-timers.json
+```
+
+The second line deletes your custom timers and the record of which defaults you
+removed. Leave it out to get them back if you install the plugin again.
+
 ## Using it
 
 The bar button shows the time left on whichever rule is due next: minutes when
