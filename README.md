@@ -39,7 +39,7 @@ Or clone it yourself into `~/.config/omarchy/plugins/sterre.timers/` and run
 Place it in the bar:
 
 ```sh
-omarchy plugin enable sterre.timers --section right --after omarchy.clock
+omarchy plugin enable sterre.timers --section right
 ```
 
 ## Using it
