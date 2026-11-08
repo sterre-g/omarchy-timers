@@ -27,6 +27,8 @@ timers, which is what the panel's bottom half is for.
 
 ## Install
 
+Needs Omarchy 4.5 or newer.
+
 Listed on the [Omarchy plugin marketplace](https://plugins.omarchy.org/plugin.html?id=sterre.timers).
 
 ```sh

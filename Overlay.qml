@@ -27,10 +27,6 @@ Item {
   readonly property color border: Commons.Color.menu.border
   readonly property var borderSpec: Border.surfaceSpec("menu", "border", root.border, Math.max(1, Style.space(2)))
   readonly property string fontFamily: Style.font.menuFamily
-  // Style.duration arrived after Omarchy 4.0.6; it is 0 with animations off.
-  function motion(ms) {
-    return typeof Style.duration === "function" ? Style.duration(ms) : ms // qmllint disable missing-property
-  }
 
   readonly property real progress: root.totalSec > 0 ? Math.max(0, Math.min(1, root.remainingSec / root.totalSec)) : 0
 
@@ -173,7 +169,7 @@ Item {
                 color: root.foreground
 
                 Behavior on width {
-                  NumberAnimation { duration: root.motion(200) }
+                  NumberAnimation { duration: Style.duration(200) }
                 }
               }
             }

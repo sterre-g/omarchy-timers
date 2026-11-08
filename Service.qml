@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.Commons
 import "Model.js" as Model
 
 Item {
@@ -381,7 +382,7 @@ Item {
 
   onIdlePauseMinutesChanged: if (root.idlePauseMinutes === 0) root.leaveIdle()
 
-  IpcHandler {
+  ShellIpc {
     target: "sterre.timers"
 
     function probe(): string {
