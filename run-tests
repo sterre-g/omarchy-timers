@@ -4,6 +4,7 @@ cd "$(dirname "$0")"
 plugin_dir=.
 
 node test/model.test.js
+node test/widget-bridge.test.js
 
 # The manifest against the installed shell's schema, then Qt 6's qmllint with
 # the shell's qs.* modules on the import path. /usr/bin/qmllint is Qt 5's and

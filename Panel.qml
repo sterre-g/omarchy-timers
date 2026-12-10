@@ -8,6 +8,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
+import "WidgetBridge.js" as WidgetBridge
 
 Panel {
   id: root
@@ -19,20 +20,18 @@ Panel {
   property string customError: ""
 
   readonly property int pomodoroMinutes: Math.round(Number(root.setting("pomodoroWorkMinutes", 25)))
-  readonly property var customs: root.service ? root.service.customs : []
-  readonly property var customRuntimes: root.service ? root.service.customRuntimes : ({})
+  readonly property var customs: root.timerState.customs || []
+  readonly property var customRuntimes: root.timerState.customRuntimes || ({})
 
-  // One singleton service owns the clock for every monitor. Two bars means two
-  // copies of this widget, and a timer that ran here would fire twice.
-  // serviceFor() is a plain function, so a binding would never see the service
-  // arrive; the Timer below polls until it has.
   property var service: null
-  readonly property var rules: root.service ? root.service.rules : []
-  readonly property var restorable: root.service ? root.service.restorableRules : []
-  readonly property var runtimes: root.service ? root.service.runtimes : ({})
-  readonly property double nowMs: root.service ? root.service.nowMs : 0
-  readonly property string barText: root.service ? root.service.barText : ""
-  readonly property bool onBreak: root.service ? root.service.onBreak : false
+  property var serviceListener: null
+  readonly property var timerState: root.service ? root.service.snapshot : ({})
+  readonly property var rules: root.timerState.rules || []
+  readonly property var restorable: root.timerState.restorableRules || []
+  readonly property var runtimes: root.timerState.runtimes || ({})
+  readonly property double nowMs: root.timerState.nowMs || 0
+  readonly property string barText: root.timerState.barText || ""
+  readonly property bool onBreak: root.timerState.onBreak === true
 
   // The bar keeps at most one panel open shell wide, so an IPC open aimed at
   // every monitor would leave the panel on whichever one answered last.
@@ -43,6 +42,15 @@ Panel {
     ? Hyprland.focusedMonitor.name === root.screenName
     : false
 
+  readonly property var widgetActions: ({
+    get onFocusedScreen() { return root.onFocusedScreen },
+    get opened() { return root.opened },
+    open: function () { root.open() },
+    close: function () { root.close() },
+    toggle: function () { root.toggle() },
+    setPomodoroMinutes: function (minutes) { root.setPomodoroMinutes(minutes) }
+  })
+
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color dim: Qt.darker(foreground, 1.55)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
@@ -51,11 +59,11 @@ Panel {
   implicitHeight: button.implicitHeight
 
   function resolveService() {
-    if (root.service || !root.bar || !root.bar.shell) return
-    var shell = root.bar.shell
-    var found = typeof shell.serviceFor === "function" ? shell.serviceFor(root.moduleName) : null
-    if (!found) return
-    root.service = found
+    if (!root.bar) return
+    const next = WidgetBridge.current()
+    if (root.service === next) return
+    if (root.service) root.service.unregisterWidget(root.widgetActions)
+    root.service = next
     root.attachService()
   }
 
@@ -67,14 +75,14 @@ Panel {
   function attachService() {
     if (!root.service) return
     if (root.settingsArrived) root.service.applySettings(root.settings)
-    root.service.registerWidget(root)
+    root.service.registerWidget(root.widgetActions)
   }
 
   // Preset lengths are written back into the widget's own shell.json entry, so
   // the choice outlives the shell rather than living in this instance.
   function setPomodoroMinutes(minutes) {
     var entry = { id: root.moduleName }
-    for (var key in root.settings) {
+    for (const key in root.settings) {
       if (key !== "id") entry[key] = root.settings[key]
     }
     entry["pomodoroWorkMinutes"] = minutes
@@ -115,15 +123,13 @@ Panel {
     root.settingsArrived = true
     root.attachService()
   }
-  Component.onCompleted: root.resolveService()
-  Component.onDestruction: if (root.service) root.service.unregisterWidget(root)
-
-  Timer {
-    interval: 250
-    repeat: true
-    running: root.service === null
-    triggeredOnStart: true
-    onTriggered: root.resolveService()
+  Component.onCompleted: {
+    root.serviceListener = function () { root.resolveService() }
+    WidgetBridge.watch(root.serviceListener)
+  }
+  Component.onDestruction: {
+    WidgetBridge.unwatch(root.serviceListener)
+    if (root.service) root.service.unregisterWidget(root.widgetActions)
   }
   onOpenedChanged: if (opened) {
     root.cursorActive = false
@@ -140,10 +146,10 @@ Panel {
     text: root.barText !== "" ? root.barText : "\uf017"
     fontSize: root.barText !== "" ? Math.round(Style.bar.iconFont * 0.92) : Style.bar.iconFont
     active: root.onBreak
-    tooltipText: root.service ? root.service.summaryText : "Timers"
+    tooltipText: root.timerState.summaryText || "Timers"
     onPressed: function (buttonCode) {
-      if (buttonCode === Qt.RightButton && root.service && root.service.due)
-        root.service.toggleRule(root.service.due.rule.id)
+      if (buttonCode === Qt.RightButton && root.service && root.timerState.due)
+        root.service.toggleRule(root.timerState.due.rule.id)
       else root.toggle()
     }
   }

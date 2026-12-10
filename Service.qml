@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
 import "Model.js" as Model
+import "WidgetBridge.js" as WidgetBridge
 
 Item {
   id: root
@@ -35,11 +36,41 @@ Item {
   readonly property string barText: root.due ? Model.compactLabel(root.due.runtime, root.nowMs) : ""
   readonly property string summaryText: Model.summary(root.rules, root.runtimes, root.nowMs)
   readonly property bool onBreak: {
-    for (var i = 0; i < root.rules.length; i++) {
-      var rt = root.runtimes[root.rules[i].id]
+    for (let i = 0; i < root.rules.length; i++) {
+      const rt = root.runtimes[root.rules[i].id]
       if (rt && rt.running && rt.phase === "break") return true
     }
     return false
+  }
+
+  // Replacement bars cannot look up live service objects. This port exposes
+  // detached timer state and the actions the widget needs.
+  readonly property QtObject widgetPort: QtObject {
+    readonly property var snapshot: JSON.parse(JSON.stringify({
+      rules: root.rules,
+      restorableRules: root.restorableRules,
+      runtimes: root.runtimes,
+      customs: root.customs,
+      customRuntimes: root.customRuntimes,
+      nowMs: root.nowMs,
+      barText: root.barText,
+      summaryText: root.summaryText,
+      onBreak: root.onBreak,
+      due: root.due
+    }))
+
+    function applySettings(value) { root.applySettings(value) }
+    function registerWidget(widget) { root.registerWidget(widget) }
+    function unregisterWidget(widget) { root.unregisterWidget(widget) }
+    function addCustom(text) { return root.addCustom(text) }
+    function removeCustom(index) { root.removeCustom(index) }
+    function toggleCustom(index) { root.toggleCustom(index) }
+    function toggleRule(id) { root.toggleRule(id) }
+    function skipRule(id) { root.skipRule(id) }
+    function resetRule(id) { root.resetRule(id) }
+    function stopRule(id) { root.stopRule(id) }
+    function removeRule(id) { root.removeRule(id) }
+    function restoreRule(id) { root.restoreRule(id) }
   }
 
   function resolvedOmarchyPath() {
@@ -77,14 +108,14 @@ Item {
   }
 
   function eachWidget(method) {
-    for (var i = 0; i < root.widgets.length; i++) {
-      var widget = root.widgets[i]
+    for (let i = 0; i < root.widgets.length; i++) {
+      const widget = root.widgets[i]
       if (widget && typeof widget[method] === "function") widget[method]()
     }
   }
 
   function focusedWidget() {
-    for (var i = 0; i < root.widgets.length; i++) {
+    for (let i = 0; i < root.widgets.length; i++) {
       if (root.widgets[i] && root.widgets[i].onFocusedScreen === true) return root.widgets[i]
     }
     return root.widgets.length > 0 ? root.widgets[0] : null
@@ -117,9 +148,9 @@ Item {
     var now = Date.now()
     var next = {}
     var changed = false
-    for (var i = 0; i < root.rules.length; i++) {
-      var rule = root.rules[i]
-      var restored = Model.restoreRuleRuntime(rule, stored ? stored[rule.id] : null, now)
+    for (let i = 0; i < root.rules.length; i++) {
+      const rule = root.rules[i]
+      const restored = Model.restoreRuleRuntime(rule, stored ? stored[rule.id] : null, now)
       if (restored) {
         next[rule.id] = restored
         changed = true
@@ -138,7 +169,7 @@ Item {
     next.push(id)
     root.removedRules = next
     var runtimes = {}
-    for (var key in root.runtimes) {
+    for (const key in root.runtimes) {
       if (key !== id) runtimes[key] = root.runtimes[key]
     }
     root.runtimes = runtimes
@@ -170,8 +201,8 @@ Item {
     next.splice(index, 1)
     root.customs = next
     var runtimes = {}
-    for (var key in root.customRuntimes) {
-      var n = Number(key)
+    for (const key in root.customRuntimes) {
+      const n = Number(key)
       if (n === index) continue
       runtimes[n > index ? n - 1 : n] = root.customRuntimes[key]
     }
@@ -183,7 +214,7 @@ Item {
     if (index < 0 || index >= root.customs.length) return
     var next = root.customs.slice()
     var copy = {}
-    for (var key in next[index]) copy[key] = next[index][key]
+    for (const key in next[index]) copy[key] = next[index][key]
     copy.enabled = copy.enabled === false
     next[index] = copy
     root.customs = next
@@ -194,7 +225,7 @@ Item {
     if (root.customs.length === 0) return "no custom timers"
     var clock = Model.clockFrom(new Date())
     var lines = []
-    for (var i = 0; i < root.customs.length; i++) {
+    for (let i = 0; i < root.customs.length; i++) {
       lines.push(root.customs[i].label + ": " + Model.describeCustom(root.customs[i])
         + ", " + Model.nextDueText(root.customs[i], root.customRuntimes[i], clock))
     }
@@ -207,7 +238,7 @@ Item {
   }
 
   function ruleById(id) {
-    for (var i = 0; i < root.rules.length; i++) {
+    for (let i = 0; i < root.rules.length; i++) {
       if (root.rules[i].id === id) return root.rules[i]
     }
     return null
@@ -215,7 +246,7 @@ Item {
 
   function setRuntime(id, runtime) {
     var next = {}
-    for (var key in root.runtimes) next[key] = root.runtimes[key]
+    for (const key in root.runtimes) next[key] = root.runtimes[key]
     next[id] = runtime
     root.runtimes = next
     root.persist()
@@ -224,9 +255,9 @@ Item {
   function syncRuntimes() {
     var now = Date.now()
     var next = {}
-    for (var i = 0; i < root.rules.length; i++) {
-      var rule = root.rules[i]
-      var prev = root.runtimes[rule.id]
+    for (let i = 0; i < root.rules.length; i++) {
+      const rule = root.rules[i]
+      const prev = root.runtimes[rule.id]
       if (prev && prev.phase !== "idle") next[rule.id] = prev
       else next[rule.id] = rule.autostart && root.settingsReady ? Model.start(rule, now) : Model.idleRuntime()
     }
@@ -309,13 +340,13 @@ Item {
     root.nowMs = now
 
     var next = null
-    for (var i = 0; i < root.rules.length; i++) {
-      var rule = root.rules[i]
-      var out = Model.tick(rule, root.runtimes[rule.id], now)
+    for (let i = 0; i < root.rules.length; i++) {
+      const rule = root.rules[i]
+      const out = Model.tick(rule, root.runtimes[rule.id], now)
       if (!out.event) continue
       if (next === null) {
         next = {}
-        for (var key in root.runtimes) next[key] = root.runtimes[key]
+        for (const key in root.runtimes) next[key] = root.runtimes[key]
       }
       next[rule.id] = out.runtime
       root.announce(out.event)
@@ -333,12 +364,12 @@ Item {
     var clock = Model.clockFrom(new Date())
     var next = null
 
-    for (var i = 0; i < root.customs.length; i++) {
-      var out = Model.customTick(root.customs[i], root.customRuntimes[i], clock)
+    for (let i = 0; i < root.customs.length; i++) {
+      const out = Model.customTick(root.customs[i], root.customRuntimes[i], clock)
       if (out.runtime === root.customRuntimes[i]) continue
       if (next === null) {
         next = {}
-        for (var key in root.customRuntimes) next[key] = root.customRuntimes[key]
+        for (const key in root.customRuntimes) next[key] = root.customRuntimes[key]
       }
       next[i] = out.runtime
       if (out.event) {
@@ -362,7 +393,11 @@ Item {
   }
 
   onRulesChanged: root.syncRuntimes()
-  Component.onCompleted: root.syncRuntimes()
+  Component.onCompleted: {
+    root.syncRuntimes()
+    WidgetBridge.publish(root.widgetPort)
+  }
+  Component.onDestruction: WidgetBridge.clear(root.widgetPort)
 
   Timer {
     interval: 1000
@@ -387,8 +422,8 @@ Item {
 
     function probe(): string {
       var states = []
-      for (var i = 0; i < root.widgets.length; i++) {
-        var w = root.widgets[i]
+      for (let i = 0; i < root.widgets.length; i++) {
+        const w = root.widgets[i]
         states.push({ opened: w ? w.opened === true : null, hasOpen: w ? typeof w.open === "function" : false })
       }
       return JSON.stringify({ widgets: root.widgets.length, rules: root.rules.length, states: states })

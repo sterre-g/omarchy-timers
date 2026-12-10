@@ -154,6 +154,8 @@ would fire once per screen and notify you twice.
 view. Each instance registers itself with the service so the single IPC target
 can still open the panel, which it does on the focused monitor because the bar
 keeps at most one panel open shell wide.
+On replacement bars such as Station, [WidgetBridge.js](WidgetBridge.js) gives
+the widget a snapshot of timer state and the controls for its own timers.
 
 Two things worth knowing:
 
